@@ -331,30 +331,19 @@ The generated files are in the `lib` directory.
 
 ## Publishing a release
 
-Create a release branch as usual. Update the version in `package.json` and
-`package-lock.json` (for example with `npm version --no-git-tag-version 0.x.x`).
-Check the MELK version in `build.gradle` and set `.github/elk-release-commit` to
-the full commit SHA of the Java ELK revision you want to ship. Use a commit
-available from `eclipse-elk/elk`. elkjs patch versions may use the same Java ELK
-revision, so the workflow reads the SHA from the release commit.
-
-Commit these inputs and run the following dry run from fresh checkouts of both
-repositories with Java 17 and Node 24.15.0. Use a new output directory outside
-the checkout.
-
-```bash
-git -C ../elk checkout --detach "$(cat .github/elk-release-commit)"
-scripts/pack-release.sh ../elk "$(node -p "require('./package.json').version")" /tmp/elkjs-release-check
-(cd /tmp/elkjs-release-check && sha256sum --check SHA256SUMS)
-tar -xOf /tmp/elkjs-release-check/elkjs.tgz package/build-info.json
-```
-
-The script builds and tests elkjs, then packages and smoke-tests the tarball.
-Tag the reviewed elkjs commit with the package version, push the branch and
-tag, and publish the GitHub Release for that tag. The existing `publish.yml`
-workflow rebuilds the package and uses npm Trusted Publishing to publish the
-same verified tarball. Committing generated bundles is optional for GitHub tag
-users because the npm workflow rebuilds them from source.
+1. Create a release branch and set the package version with
+   `npm version --no-git-tag-version 0.x.x`. Check the MELK version in
+   `build.gradle` and the Java ELK commit in `.github/elk-release-commit`, then
+   commit the release inputs.
+2. To check a release locally, use fresh checkouts of elkjs and the selected
+   Java ELK revision in sibling directories. With Java 17 and Node 24, run
+   `npm run release:check` from elkjs. It builds, tests, and checks the package,
+   then prints the location of the tarball. This command never publishes.
+3. Tag the release commit with the package version, push the branch and tag,
+   then publish the GitHub Release. This triggers `publish.yml`, which builds
+   the package, checks it, and publishes it using npm Trusted Publishing.
+   The workflow generates the npm bundles, so it does not require a separate
+   commit of generated files.
 
 The workflow log summary reports the tarball's SHA-256 and the Actions run
 retains a copy of the exact tarball as an artifact. npm's attestation covers
