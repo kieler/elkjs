@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 /*
   # Task depencencies
   The dependencies are specified at the end of this file,
@@ -92,7 +94,7 @@ def gwtModule = "org.eclipse.elk.js.ElkJs"
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 repositories {
-    jcenter()
+    mavenCentral()
     // for melk compiler
     maven {
         url 'https://central.sonatype.com/repository/maven-snapshots'
@@ -320,3 +322,49 @@ gwtc.dependsOn compileJava
 gwtcMinified.dependsOn compileJava
 copyPretty.dependsOn gwtc
 copyMinified.dependsOn gwtcMinified
+
+// Record the artifacts selected by this Gradle invocation, including the MELK snapshot.
+tasks.register('releaseDependencies') {
+  dependsOn lib
+  doLast {
+    def classpaths = [
+      buildscript: buildscript.configurations.classpath,
+      compileClasspath: configurations.compileClasspath,
+      gwt: configurations.gwt,
+      xtextCompileClasspath: configurations.xtextCompileClasspath,
+      xtextToolingXtext: configurations.xtextToolingXtext,
+    ]
+    def dependencies = classpaths.collectEntries { name, classpath ->
+      def artifacts = classpath.incoming.artifacts.artifacts.collect { artifact ->
+        def digest = MessageDigest.getInstance('SHA-256')
+        artifact.file.withInputStream { input ->
+          byte[] buffer = new byte[65536]
+          int count
+          while ((count = input.read(buffer)) != -1) {
+            digest.update(buffer, 0, count)
+          }
+        }
+        [
+          component: artifact.id.componentIdentifier.displayName,
+          artifact: artifact.id.displayName,
+          file: artifact.file.name,
+          sha256: digest.digest().encodeHex().toString(),
+        ]
+      }
+      [(name): artifacts.sort { [it.component, it.artifact, it.file].join(':') }]
+    }
+    if (!dependencies.xtextToolingXtext.any {
+      it.component.startsWith('org.eclipse.elk:org.eclipse.elk.core.meta:') && it.file.endsWith('.jar')
+    }) {
+      throw new GradleException('MELK compiler is missing from the release dependency record.')
+    }
+    def record = [
+      gradle: gradle.gradleVersion,
+      javaRuntime: System.getProperty('java.runtime.version'),
+      javaVendor: System.getProperty('java.vendor'),
+      classpaths: dependencies,
+    ]
+    file("$buildDir/release-dependencies.json").text =
+        groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(record)) + '\n'
+  }
+}
