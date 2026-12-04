@@ -331,9 +331,15 @@ The generated files are in the `lib` directory.
 
 ## Publishing a release
 
-1. Create a release branch and set the package version with
-   `npm version --no-git-tag-version 0.x.x`. Check the MELK version in
-   `build.gradle`.
+1. Create a branch named `releases/0.x.x` and set the package version. Replace
+   `0.x.x` throughout these instructions with the release version.
+
+   ```bash
+   git switch -c releases/0.x.x
+   npm version --no-git-tag-version 0.x.x
+   ```
+
+   Check the MELK version in `build.gradle`.
 2. **Review the Java ELK base for this release.** By default, elkjs `0.x.y`
    uses the Java ELK release tag `v0.x.y`. To keep an earlier Java release for
    an elkjs-only patch, or to use a specific Java commit, add
@@ -348,18 +354,28 @@ The generated files are in the `lib` directory.
 
    `elkRef` can also be a full 40-character commit SHA available from
    `eclipse-elk/elk`. Run `npm run release:source` to see the selected ref and
-   commit before tagging. Commit any override with the release inputs. The
+   commit before tagging. Commit the release inputs, including any override. The
    workflow stops if the expected tag is missing or the override belongs to
    another elkjs version. Remove an old override to return to the default.
-3. To check a release locally, use fresh checkouts of elkjs and the selected
-   Java ELK revision in sibling directories. With Java 17 and Node 24, run
-   `npm run release:check` from elkjs. It builds, tests, and checks the package,
-   then prints the location of the tarball. This command never publishes.
-4. Tag the release commit with the package version, push the branch and tag,
-   then publish the GitHub Release. This triggers `publish.yml`, which builds
-   the package, checks it, and publishes it using npm Trusted Publishing.
-   The workflow generates the npm bundles, so it does not require a separate
-   commit of generated files.
+3. **Optional local check before tagging.** Check out the release branch at
+   the commit from step 2 in a clean elkjs checkout. Use a fresh checkout of
+   the selected Java ELK revision in the sibling `../elk` directory. From
+   that elkjs checkout, run `npm run release:check` with Java 17 and Node 24.
+   The command builds, tests, and checks the tarball, then prints its location.
+   CI runs the same check even if you skip the local run.
+4. From the release branch at the same commit, tag and push the release:
+
+   ```bash
+   git tag 0.x.x
+   git push -u origin releases/0.x.x
+   git push origin refs/tags/0.x.x
+   gh release create 0.x.x --verify-tag
+   ```
+
+   Use the last command to enter the release notes and publish the GitHub
+   Release, or publish it in the GitHub UI using the tag you just pushed.
+   Publishing the GitHub Release triggers `publish.yml`, which builds,
+   checks, and publishes the package through npm Trusted Publishing.
 
 The workflow log summary reports the tarball's SHA-256 and the Actions run
 retains a copy of the exact tarball as an artifact. npm's attestation covers
@@ -370,8 +386,11 @@ JAR hash identifies the bytes used even if that snapshot changes later. The
 artifact inventory describes build inputs. A browser bundle inventory requires
 separate evidence of which code GWT and Browserify emitted.
 
-After publishing, advance the elkjs and MELK versions for development as
-usual. When changing the elkjs version, keep the npm lockfile in sync.
+After publishing, advance the elkjs and MELK versions on the development
+branch. Use `npm version --no-git-tag-version` with the next version to update
+both npm manifests. For a dated development build, `npm run setDevVersion`
+appends `-dev-YYYYMMDD` to the current package version and updates the lockfile.
+It does not create a tag or publish a package.
 
 ## Incorrect npm tags
 Incorrectly tagged versions on npm can be updated with
