@@ -4,13 +4,13 @@ const { execFileSync } = require('node:child_process');
 const { readFileSync, readdirSync, writeFileSync } = require('node:fs');
 
 const sha256 = path => createHash('sha256').update(readFileSync(path)).digest('hex');
-const [elkjsCommit, elkCommit] = process.argv.slice(2);
+const [elkjsCommit, elkCommit, elkRef] = process.argv.slice(2);
 const build = JSON.parse(readFileSync('build/release-dependencies.json', 'utf8'));
 const manifest = {
   schemaVersion: 1,
   sources: {
     elkjs: { repository: 'https://github.com/kieler/elkjs', commit: elkjsCommit },
-    elk: { repository: 'https://github.com/eclipse-elk/elk', commit: elkCommit }
+    elk: { repository: 'https://github.com/eclipse-elk/elk', ref: elkRef, commit: elkCommit }
   },
   toolchain: {
     gradle: build.gradle,

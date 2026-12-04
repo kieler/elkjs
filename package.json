@@ -36,7 +36,8 @@
     "build": "npm run gradle && npm run js",
     "clean": "./gradlew clean && rm -r lib",
     "setDevVersion": "npm version --no-git-tag-version \"$(node -p \"require('./package.json').version\")-dev-$(date '+%Y%m%d')\"",
-    "release:check": "bash scripts/pack-release.sh"
+    "release:check": "bash scripts/pack-release.sh",
+    "release:source": "node scripts/resolve-release-source.cjs"
   },
   "devDependencies": {
     "@babel/core": "^7.26.4",

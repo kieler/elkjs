@@ -24,18 +24,6 @@ jobs:
                   ref: ${{ github.sha }}
                   path: elkjs
                   persist-credentials: false
-            - name: Read pinned Java ELK commit
-              id: elk
-              run: |
-                  commit=$(<elkjs/.github/elk-release-commit)
-                  [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
-                  echo "commit=$commit" >> "$GITHUB_OUTPUT"
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-              with:
-                  repository: eclipse-elk/elk
-                  ref: ${{ steps.elk.outputs.commit }}
-                  path: elk
-                  persist-credentials: false
             - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
               with:
                   distribution: zulu
@@ -44,6 +32,20 @@ jobs:
               with:
                   node-version: '24.15.0'
                   package-manager-cache: false
+            - name: Resolve Java ELK release source
+              id: elk
+              working-directory: elkjs
+              run: |
+                  source=$(node scripts/resolve-release-source.cjs)
+                  read -r ref commit <<< "$source"
+                  echo "commit=$commit" >> "$GITHUB_OUTPUT"
+                  echo "Java ELK source: $ref ($commit)" >> "$GITHUB_STEP_SUMMARY"
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  repository: eclipse-elk/elk
+                  ref: ${{ steps.elk.outputs.commit }}
+                  path: elk
+                  persist-credentials: false
             - name: Build, test and verify npm tarball
               id: pack
               working-directory: elkjs

@@ -20,14 +20,15 @@ for repo in "$PWD" "$elk_dir"; do
   fi
 done
 
-elk_commit=$(<.github/elk-release-commit)
-elkjs_commit=$(git rev-parse HEAD)
-if [[ ! $elk_commit =~ ^[0-9a-f]{40}$ || $(git -C "$elk_dir" rev-parse HEAD) != "$elk_commit" ]]; then
-  echo "Java ELK checkout must match .github/elk-release-commit" >&2
-  exit 1
-fi
 if [[ $release_tag != "$version" ]]; then
   echo "Release tag must match the package version ($version)" >&2
+  exit 1
+fi
+source=$(node scripts/resolve-release-source.cjs)
+read -r elk_ref elk_commit <<< "$source"
+elkjs_commit=$(git rev-parse HEAD)
+if [[ $(git -C "$elk_dir" rev-parse HEAD) != "$elk_commit" ]]; then
+  echo "Java ELK checkout must be at $elk_commit ($elk_ref)." >&2
   exit 1
 fi
 
@@ -38,7 +39,7 @@ else
   output_dir=$(mktemp -d "${TMPDIR:-/tmp}/elkjs-release.XXXXXX")
 fi
 
-echo "Building elkjs $version from Java ELK $elk_commit"
+echo "Building elkjs $version from Java ELK $elk_ref ($elk_commit)"
 # Historical release checkouts may have tracked bundles. Start with empty outputs.
 rm -rf -- lib
 npm ci --ignore-scripts
@@ -46,7 +47,7 @@ npm ci --ignore-scripts
 npm run js
 npm test
 
-node scripts/write-build-info.cjs "$elkjs_commit" "$elk_commit"
+node scripts/write-build-info.cjs "$elkjs_commit" "$elk_commit" "$elk_ref"
 
 npm pack --ignore-scripts --pack-destination "$output_dir"
 mv "$output_dir/elkjs-$version.tgz" "$output_dir/elkjs.tgz"
