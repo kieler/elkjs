@@ -388,9 +388,7 @@ separate evidence of which code GWT and Browserify emitted.
 
 After publishing, advance the elkjs and MELK versions on the development
 branch. Use `npm version --no-git-tag-version` with the next version to update
-both npm manifests. For a dated development build, `npm run setDevVersion`
-appends `-dev-YYYYMMDD` to the current package version and updates the lockfile.
-It does not create a tag or publish a package.
+both npm manifests.
 
 ## Incorrect npm tags
 Incorrectly tagged versions on npm can be updated with
