@@ -9,7 +9,8 @@
   "main": "lib/main",
   "types": "lib/main",
   "files": [
-    "lib"
+    "lib",
+    "build-info.json"
   ],
   "repository": {
     "type": "git",
