@@ -7,3 +7,6 @@ bin/
 *.sublime-*
 .project
 org.eclipse.buildship.core.prefs
+
+# Generated release evidence
+/build-info.json

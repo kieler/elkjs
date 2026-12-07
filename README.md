@@ -327,30 +327,74 @@ npm install
 npm run build
 ```
 
-For a new release, the following version numbers have to be changed:
-* `version` in `package.json`,
-* `melk` in `build.gradle`, and
-* don't forget to checkout the correct release tag of ELK's repository.
+The generated files are in the `lib` directory.
 
-Afterwards you can find the created files in the `lib` folder.
+## Publishing a release
 
-Current procedure
-```bash
-git checkout -b releases/0.x.x
-# Check that the version numbers are correct, if necessary update versions and commit the changes
-npm install
-npm run build
-npm run test
-# Add ./lib/ directory and commit
-git tag 0.x.x
-# Push release branch and tags to remote
-git push --tags --set-upstream origin releases/0.x.x
-# Create a new release on Github for the new tag and afterwards publish to npm
-Once the release is published on Github, the release on npm will be automatically triggered
-```
-Afterwards the following version numbers have to be changed to the next release number:
-* `version` in `package.json`,
-* `melk` in `build.gradle`.
+1. Create a branch named `releases/0.x.x` and set the package version. Replace
+   `0.x.x` throughout these instructions with the release version.
+
+   ```bash
+   git switch -c releases/0.x.x
+   npm version --no-git-tag-version 0.x.x
+   ```
+
+2. **Review the Java ELK base for this release.** By default, elkjs `0.x.y`
+   uses the Java ELK release tag `v0.x.y`. To keep an earlier Java release for
+   an elkjs-only patch, or to use a specific Java commit, add
+   `.github/elk-release-source.json` to the release branch. For example:
+
+   ```json
+   {
+     "elkjsVersion": "0.12.3",
+     "elkRef": "v0.12.2"
+   }
+   ```
+
+   `elkRef` can also be a full 40-character commit SHA available from
+   `eclipse-elk/elk`. Run `npm run release:source` to see the selected ref and
+   commit before tagging. Commit the release inputs, including any override. The
+   workflow stops if the expected tag is missing or the override belongs to
+   another elkjs version. Remove an old override to return to the default.
+
+   Set `versions.melk` in [`build.gradle`](build.gradle) for the selected Java
+   base. Prefer the corresponding released MELK compiler when available.
+   For example, an elkjs-only patch based on Java ELK `v0.12.2` should
+   start with MELK `0.12.2`. If you need a snapshot, explain why in the
+   release commit. The build records the exact generator JAR and checksum.
+3. **Optional local check before tagging.** Run it when changing MELK. Check out
+   the release branch at the commit from step 2 in a clean elkjs checkout. Use a fresh checkout of
+   the selected Java ELK revision in the sibling `../elk` directory. From
+   that elkjs checkout, run `npm run release:check` with Java 17 and Node 24,
+   as configured in the [release workflow](.github/workflows/publish.yml#L27-L34).
+   The command builds, tests, and checks the tarball, then prints its location.
+   CI runs the same check even if you skip the local run.
+4. From the release branch at the same commit, tag and push the release:
+
+   ```bash
+   git tag 0.x.x
+   git push -u origin releases/0.x.x
+   git push origin refs/tags/0.x.x
+   gh release create 0.x.x --verify-tag
+   ```
+
+   Use the last command to enter the release notes and publish the GitHub
+   Release, or publish it in the GitHub UI using the tag you just pushed.
+   Publishing the GitHub Release triggers `publish.yml`, which builds,
+   checks, and publishes the package through npm Trusted Publishing.
+
+The workflow log summary reports the tarball's SHA-256 and the Actions run
+retains a copy of the exact tarball as an artifact. npm's attestation covers
+the published tarball, including its `build-info.json`. This manifest records
+the selected Java ref, both source commits, toolchain versions, input and bundle
+hashes, and the resolved Gradle artifacts for the listed build classpaths. The MELK snapshot's
+JAR hash identifies the bytes used even if that snapshot changes later. The
+artifact inventory describes build inputs. A browser bundle inventory requires
+separate evidence of which code GWT and Browserify emitted.
+
+After publishing, advance the elkjs and MELK versions on the development
+branch. Use `npm version --no-git-tag-version` with the next version to update
+both npm manifests.
 
 ## Incorrect npm tags
 Incorrectly tagged versions on npm can be updated with

@@ -1,4 +1,3 @@
-# workflow to automatically publish a release to npm after it is published on github
 name: publish
 
 on:
@@ -6,18 +5,86 @@ on:
         types: [published]
 
 permissions:
-    id-token: write
     contents: read
 
+concurrency:
+    group: npm-release-${{ github.ref }}
+    cancel-in-progress: false
+
 jobs:
-    publish:
+    build:
+        if: github.repository == 'kieler/elkjs'
         runs-on: ubuntu-latest
+        outputs:
+            artifact-id: ${{ steps.upload.outputs.artifact-id }}
+            sha256: ${{ steps.pack.outputs.sha256 }}
         steps:
             - uses: actions/checkout@v7
               with:
-                  ref: ${{ github.ref_name }}
+                  ref: ${{ github.sha }}
+                  path: elkjs
+                  persist-credentials: false
+            - uses: actions/setup-java@v6
+              with:
+                  distribution: zulu
+                  java-version: '17'
             - uses: actions/setup-node@v7
               with:
-                node-version: '24'
-                registry-url: 'https://registry.npmjs.org'
-            - run: npm publish
+                  node-version: '24.15.0'
+                  package-manager-cache: false
+            - name: Resolve Java ELK release source
+              id: elk
+              working-directory: elkjs
+              run: |
+                  source=$(node scripts/resolve-release-source.cjs)
+                  read -r ref commit <<< "$source"
+                  echo "commit=$commit" >> "$GITHUB_OUTPUT"
+                  echo "Java ELK source: $ref ($commit)" >> "$GITHUB_STEP_SUMMARY"
+            - uses: actions/checkout@v7
+              with:
+                  repository: eclipse-elk/elk
+                  ref: ${{ steps.elk.outputs.commit }}
+                  path: elk
+                  persist-credentials: false
+            - name: Build, test and verify npm tarball
+              id: pack
+              working-directory: elkjs
+              env:
+                  RELEASE_TAG: ${{ github.event.release.tag_name }}
+              run: |
+                  scripts/pack-release.sh ../elk "$RELEASE_TAG" "$RUNNER_TEMP/elkjs-release"
+                  read -r sha256 _ < "$RUNNER_TEMP/elkjs-release/SHA256SUMS"
+                  echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+                  echo "Verified elkjs tarball SHA-256: $sha256" >> "$GITHUB_STEP_SUMMARY"
+            - uses: actions/upload-artifact@v7
+              id: upload
+              with:
+                  name: elkjs-release-${{ github.run_attempt }}
+                  path: ${{ runner.temp }}/elkjs-release/elkjs.tgz
+                  if-no-files-found: error
+                  compression-level: 0
+
+    publish:
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            id-token: write
+            contents: read
+        steps:
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24.15.0'
+                  registry-url: https://registry.npmjs.org
+                  package-manager-cache: false
+            - uses: actions/download-artifact@v8
+              with:
+                  artifact-ids: ${{ needs.build.outputs.artifact-id }}
+                  path: ${{ runner.temp }}/elkjs-release
+            - name: Publish verified tarball via npm trusted publishing
+              working-directory: ${{ runner.temp }}/elkjs-release
+              env:
+                  EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+              run: |
+                  [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+                  printf '%s  elkjs.tgz\n' "$EXPECTED_SHA256" | sha256sum --check
+                  npm publish ./elkjs.tgz --ignore-scripts
