@@ -339,7 +339,6 @@ The generated files are in the `lib` directory.
    npm version --no-git-tag-version 0.x.x
    ```
 
-   Check the MELK version in `build.gradle`.
 2. **Review the Java ELK base for this release.** By default, elkjs `0.x.y`
    uses the Java ELK release tag `v0.x.y`. To keep an earlier Java release for
    an elkjs-only patch, or to use a specific Java commit, add
@@ -357,10 +356,17 @@ The generated files are in the `lib` directory.
    commit before tagging. Commit the release inputs, including any override. The
    workflow stops if the expected tag is missing or the override belongs to
    another elkjs version. Remove an old override to return to the default.
-3. **Optional local check before tagging.** Check out the release branch at
-   the commit from step 2 in a clean elkjs checkout. Use a fresh checkout of
+
+   Set `versions.melk` in [`build.gradle`](build.gradle) for the selected Java
+   base. Prefer the corresponding released MELK compiler when available.
+   For example, an elkjs-only patch based on Java ELK `v0.12.2` should
+   start with MELK `0.12.2`. If you need a snapshot, explain why in the
+   release commit. The build records the exact generator JAR and checksum.
+3. **Optional local check before tagging.** Run it when changing MELK. Check out
+   the release branch at the commit from step 2 in a clean elkjs checkout. Use a fresh checkout of
    the selected Java ELK revision in the sibling `../elk` directory. From
-   that elkjs checkout, run `npm run release:check` with Java 17 and Node 24.
+   that elkjs checkout, run `npm run release:check` with Java 17 and Node 24,
+   as configured in the [release workflow](.github/workflows/publish.yml#L27-L34).
    The command builds, tests, and checks the tarball, then prints its location.
    CI runs the same check even if you skip the local run.
 4. From the release branch at the same commit, tag and push the release:

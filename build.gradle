@@ -323,6 +323,19 @@ gwtcMinified.dependsOn compileJava
 copyPretty.dependsOn gwtc
 copyMinified.dependsOn gwtcMinified
 
+String sha256(File file) {
+  def digest = MessageDigest.getInstance('SHA-256')
+  int bufferSize = 64 * 1024
+  file.withInputStream { input ->
+    byte[] buffer = new byte[bufferSize]
+    int count
+    while ((count = input.read(buffer)) != -1) {
+      digest.update(buffer, 0, count)
+    }
+  }
+  return digest.digest().encodeHex().toString()
+}
+
 // Record the artifacts selected by this Gradle invocation, including the MELK snapshot.
 tasks.register('releaseDependencies') {
   dependsOn lib
@@ -332,23 +345,16 @@ tasks.register('releaseDependencies') {
       compileClasspath: configurations.compileClasspath,
       gwt: configurations.gwt,
       xtextCompileClasspath: configurations.xtextCompileClasspath,
+      // The Xtext generator runs MELK from this classpath.
       xtextToolingXtext: configurations.xtextToolingXtext,
     ]
     def dependencies = classpaths.collectEntries { name, classpath ->
       def artifacts = classpath.incoming.artifacts.artifacts.collect { artifact ->
-        def digest = MessageDigest.getInstance('SHA-256')
-        artifact.file.withInputStream { input ->
-          byte[] buffer = new byte[65536]
-          int count
-          while ((count = input.read(buffer)) != -1) {
-            digest.update(buffer, 0, count)
-          }
-        }
         [
           component: artifact.id.componentIdentifier.displayName,
           artifact: artifact.id.displayName,
           file: artifact.file.name,
-          sha256: digest.digest().encodeHex().toString(),
+          sha256: sha256(artifact.file),
         ]
       }
       [(name): artifacts.sort { [it.component, it.artifact, it.file].join(':') }]
