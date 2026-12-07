@@ -19,16 +19,16 @@ jobs:
             artifact-id: ${{ steps.upload.outputs.artifact-id }}
             sha256: ${{ steps.pack.outputs.sha256 }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@v7
               with:
                   ref: ${{ github.sha }}
                   path: elkjs
                   persist-credentials: false
-            - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+            - uses: actions/setup-java@v6
               with:
                   distribution: zulu
                   java-version: '17'
-            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: '24.15.0'
                   package-manager-cache: false
@@ -40,7 +40,7 @@ jobs:
                   read -r ref commit <<< "$source"
                   echo "commit=$commit" >> "$GITHUB_OUTPUT"
                   echo "Java ELK source: $ref ($commit)" >> "$GITHUB_STEP_SUMMARY"
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - uses: actions/checkout@v7
               with:
                   repository: eclipse-elk/elk
                   ref: ${{ steps.elk.outputs.commit }}
@@ -56,7 +56,7 @@ jobs:
                   read -r sha256 _ < "$RUNNER_TEMP/elkjs-release/SHA256SUMS"
                   echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
                   echo "Verified elkjs tarball SHA-256: $sha256" >> "$GITHUB_STEP_SUMMARY"
-            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+            - uses: actions/upload-artifact@v7
               id: upload
               with:
                   name: elkjs-release-${{ github.run_attempt }}
@@ -71,12 +71,12 @@ jobs:
             id-token: write
             contents: read
         steps:
-            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+            - uses: actions/setup-node@v7
               with:
                   node-version: '24.15.0'
                   registry-url: https://registry.npmjs.org
                   package-manager-cache: false
-            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+            - uses: actions/download-artifact@v8
               with:
                   artifact-ids: ${{ needs.build.outputs.artifact-id }}
                   path: ${{ runner.temp }}/elkjs-release
