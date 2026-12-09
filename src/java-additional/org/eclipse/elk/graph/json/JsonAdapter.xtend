@@ -96,6 +96,26 @@ class JsonAdapter {
         }
     }
 
+    def JSONArray optLayoutOptionArray(JSONValue value) {
+        value?.isArray
+    }
+
+    def String layoutOptionLiteral(JSONValue value) {
+        switch value {
+            JSONString: value.toString
+            JSONBoolean: value.toString
+            JSONNumber: {
+                val number = value.doubleValue
+                if (number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE && isInt(number)) {
+                    Integer.toString(number.intValue)
+                } else {
+                    value.toString
+                }
+            }
+            default: null
+        }
+    }
+
     def String optString(JSONObject o, String element) {
         o.get(element)?.stringVal
     }
