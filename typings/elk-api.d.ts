@@ -14,7 +14,7 @@
  *******************************************************************************/
 
 export interface LayoutOptions {
-    [key: string]: string | number[]
+    [key: string]: string | (string | number | boolean)[]
 }
 
 export interface ElkPoint {

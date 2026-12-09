@@ -100,16 +100,20 @@ class JsonAdapter {
         value?.isArray
     }
 
-    def Integer layoutOptionInteger(JSONValue value) {
-        val number = value?.isNumber
-        if (number === null) {
-            return null
+    def String layoutOptionLiteral(JSONValue value) {
+        switch value {
+            JSONString: value.toString
+            JSONBoolean: value.toString
+            JSONNumber: {
+                val number = value.doubleValue
+                if (number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE && isInt(number)) {
+                    Integer.toString(number.intValue)
+                } else {
+                    value.toString
+                }
+            }
+            default: null
         }
-        val intValue = number.doubleValue
-        if (intValue < Integer.MIN_VALUE || intValue > Integer.MAX_VALUE || !isInt(intValue)) {
-            return null
-        }
-        return intValue.intValue
     }
 
     def String optString(JSONObject o, String element) {
