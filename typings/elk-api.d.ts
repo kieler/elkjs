@@ -14,7 +14,7 @@
  *******************************************************************************/
 
 export interface LayoutOptions {
-    [key: string]: string
+    [key: string]: string | number[]
 }
 
 export interface ElkPoint {

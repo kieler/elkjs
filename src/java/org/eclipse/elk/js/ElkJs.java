@@ -174,7 +174,7 @@ public class ElkJs implements EntryPoint {
         if (layoutOptionsObj != null) {
             // must be object
             JSONObject options = new JSONObject(layoutOptionsObj).isObject();
-            LayoutConfigurator lc = optsToCfg(options);
+            LayoutConfigurator lc = optsToCfg(importer, options);
             ElkUtil.applyVisitors(elkGraph, lc);
         }
 
@@ -275,25 +275,15 @@ public class ElkJs implements EntryPoint {
         return arr.getJavaScriptObject();
     }
 
-    private static LayoutConfigurator optsToCfg(final JSONObject opts) {
+    private static LayoutConfigurator optsToCfg(final JsonImporter importer, final JSONObject opts) {
         LayoutConfigurator lc = new LayoutConfigurator();
         lc.addFilter(LayoutConfigurator.NO_OVERWRITE);
         for (String key : opts.keySet()) {
             LayoutOptionData option = SERVICE.getOptionDataBySuffix(key);
             if (option != null) {
-                JSONValue jsonVal = opts.get(key);
-                String serialized;
-                if (jsonVal.isString() != null) {
-                    serialized = jsonVal.isString().stringValue();
-                } else if (jsonVal.isBoolean() != null) {
-                    serialized = String.valueOf(jsonVal.isBoolean().booleanValue());
-                } else if (jsonVal.isNumber() != null) {
-                    serialized = String.valueOf(jsonVal.isNumber().doubleValue());
-                } else {
-                    // shouldn't happen and will likely result in 'parseValue' to fail silently
-                    serialized = jsonVal.toString();
-                }
-                Object value = option.parseValue(serialized);
+                Object value = option.getType() == LayoutOptionData.Type.LIST
+                        ? importer.parseLayoutOptionValue(option, opts, key)
+                        : option.parseValue(serializeOption(opts.get(key)));
                 if (value != null) {
                     if (option.getTargets().contains(LayoutOptionData.Target.NODES)
                             || option.getTargets().contains(LayoutOptionData.Target.PARENTS)) {
@@ -312,6 +302,17 @@ public class ElkJs implements EntryPoint {
             }
         }
         return lc;
+    }
+
+    private static String serializeOption(final JSONValue value) {
+        if (value.isString() != null) {
+            return value.isString().stringValue();
+        } else if (value.isBoolean() != null) {
+            return String.valueOf(value.isBoolean().booleanValue());
+        } else if (value.isNumber() != null) {
+            return String.valueOf(value.isNumber().doubleValue());
+        }
+        return value.toString();
     }
 
 }
