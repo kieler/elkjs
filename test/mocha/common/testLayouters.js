@@ -44,6 +44,16 @@ describe(`Layout Algorithms (${runtimeName})`, function() {
     safeTerminate(elk);
   });
 
+  it('registers DisCo and lays out disconnected nodes', async function() {
+    const ids = (await elk.knownLayoutAlgorithms()).map(({ id }) => id)
+    expect(ids).to.include('org.eclipse.elk.disco')
+    const input = clone(graphOverlapping)
+    input.edges = []
+    const result = await elk.layout(input, { layoutOptions: { algorithm: 'elk.disco' } })
+    const [a, b] = result.children
+    expect(Math.abs(a.x - b.x) >= a.width || Math.abs(a.y - b.y) >= a.height).to.equal(true)
+  })
+
   it('SPOrE Compaction', function() {
     return elk.layout(clone(graph), {
       layoutOptions: {

@@ -24,6 +24,18 @@ describe("Wasm entry points", function () {
       result.should.have.property("id", "root");
     });
 
+    it("keeps identity bookkeeping off sealed nodes and the global object", async function () {
+      const { createELK } = await import("elkjs/wasm");
+      const elk = await createELK();
+      const child = Object.seal({ id: "n", x: 0, y: 0, width: 10, height: 10 });
+      const root = { id: "root", children: [child] };
+      const counter = globalThis.__elkJsonIdentityCounter__;
+      await elk.layout(root);
+      root.should.not.have.own.property("__elkJsonIdentity__");
+      chai.expect(globalThis.__elkJsonIdentityCounter__).to.equal(counter);
+      child.x.should.be.greaterThan(0);
+    });
+
     it("should retry when a previously missing asset becomes available.", async function () {
       const { createELK } = await import("elkjs/wasm");
       const tempDir = await fs.mkdtemp(

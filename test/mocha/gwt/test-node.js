@@ -36,9 +36,13 @@ describe('Node.js-based layout', function() {
     })
 
     it('should succeed.', function() {
-      return elk.layout(graph)
-        .should.eventually.be.fulfilled
-        .then(() => elk.terminateWorker())
+      const input = structuredClone(graph)
+      delete input.width
+      return elk.layout(input).then(result => {
+        result.should.not.equal(input)
+        result.width.should.be.a('number')
+        input.should.not.have.property('width')
+      }).finally(() => elk.terminateWorker())
     })
   })
 

@@ -267,6 +267,11 @@ task copyElk(type: Copy) {
   include "**/*.xtend"
   include "**/*.melk"
 
+  // TeaVM lacks parallelStream(). Both JS backends execute layouts on a single thread.
+  filesMatching(['**/alg/common/polyomino/*.java', '**/alg/disco/transform/*.java']) {
+    filter { line -> line.replace('.parallelStream()', '.stream()') }
+  }
+
   // the gson based json import
   exclude "**/ElkGraphJson.java"   // java-based api
   exclude "**/JsonAdapter.xtend"   // the gson implementation
@@ -471,6 +476,8 @@ tasks.register('releaseDependencies') {
       buildscript: buildscript.configurations.classpath,
       compileClasspath: configurations.compileClasspath,
       gwt: configurations.gwt,
+      // The patch JAR embeds the upstream class library directly.
+      upstreamClasslib: project(':teavm-classlib-patch').configurations.upstreamClasslib,
       teavmClasspath: configurations.teavmClasspath,
       teavmCompileClasspath: configurations.teavmCompileClasspath,
       xtextCompileClasspath: configurations.xtextCompileClasspath,

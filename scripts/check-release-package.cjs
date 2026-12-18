@@ -13,7 +13,11 @@ execFileSync(process.execPath, ['--input-type=module', '--eval', `
     assert.equal(require.resolve(path), require.resolve(path + '.js'));
   }
   assert.throws(() => require('elkjs/wasm'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
-  const { outputs } = require('elkjs/build-info.json');
+  const { outputs, gradleClasspaths } = require('elkjs/build-info.json');
+  const upstream = gradleClasspaths.upstreamClasslib;
+  assert.equal(upstream.length, 1);
+  assert.ok(upstream[0].component.startsWith('org.teavm:teavm-classlib:'));
+  assert.match(upstream[0].sha256, /^[0-9a-f]{64}$/);
   assert.match(outputs['lib/wasm/elkjs-wasm.wasm'], /^[0-9a-f]{64}$/);
   assert.match(outputs['lib/wasm/elkjs-wasm.wasm-runtime.mjs'], /^[0-9a-f]{64}$/);
   assert.match(outputs['lib/wasm.d.mts'], /^[0-9a-f]{64}$/);

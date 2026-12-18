@@ -19,19 +19,20 @@ final class JsonUtil {
     @JSBody(params = { "a", "b" }, script = "return a === b;")
     static native boolean sameRef(JSObject a, JSObject b);
 
-    @JSBody(params = "object", script =
-            "if (object === null || object === undefined) return 0;"
-                    + "var t = typeof object;"
-                    + "if (t !== 'object' && t !== 'function') return 0;"
-                    + "var key = '__elkJsonIdentity__';"
-                    + "if (!Object.prototype.hasOwnProperty.call(object, key)) {"
-                    + "  Object.defineProperty(object, key, {"
-                    + "    value: (globalThis.__elkJsonIdentityCounter__ = (globalThis.__elkJsonIdentityCounter__ || 0) + 1),"
-                    + "    enumerable: false"
-                    + "  });"
-                    + "}"
-                    + "return object[key];")
-    static native int identityHash(JSObject object);
+    // Keep identities local to this engine without retaining or modifying graph objects.
+    private static final JSObject IDENTITIES = createIdentities();
+
+    @JSBody(script = "return { ids: new WeakMap(), next: 1 };")
+    private static native JSObject createIdentities();
+
+    static int identityHash(final JSObject object) {
+        return identityHash(IDENTITIES, object);
+    }
+
+    @JSBody(params = { "state", "object" }, script =
+            "if (!state.ids.has(object)) state.ids.set(object, state.next++);"
+                    + "return state.ids.get(object);")
+    private static native int identityHash(JSObject state, JSObject object);
 
     @JSBody(params = { "object", "key" }, script = "delete object[key];")
     static native void deleteProperty(JSMapLike<JSObject> object, String key);

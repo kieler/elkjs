@@ -16,6 +16,8 @@ import com.google.gwt.json.client.JSONObject;
 import com.google.gwt.json.client.JSONString;
 import com.google.gwt.json.client.JSONValue;
 import java.util.Collection;
+import org.eclipse.elk.alg.common.compaction.options.PolyominoOptions;
+import org.eclipse.elk.alg.disco.options.DisCoMetaDataProvider;
 import org.eclipse.elk.alg.force.options.ForceMetaDataProvider;
 import org.eclipse.elk.alg.force.options.StressMetaDataProvider;
 import org.eclipse.elk.alg.layered.options.LayeredMetaDataProvider;
@@ -136,6 +138,8 @@ public final class WasmElkJs {
                 SERVICE.registerLayoutMetaDataProviders(new MrTreeMetaDataProvider());
             } else if ("radial".equals(algorithm)) {
                 SERVICE.registerLayoutMetaDataProviders(new RadialMetaDataProvider());
+            } else if ("disco".equals(algorithm)) {
+                SERVICE.registerLayoutMetaDataProviders(new PolyominoOptions(), new DisCoMetaDataProvider());
             } else if ("sporeOverlap".equals(algorithm) || "sporeCompaction".equals(algorithm)) {
                 SERVICE.registerLayoutMetaDataProviders(new SporeMetaDataProvider());
             } else if ("rectpacking".equals(algorithm)) {
