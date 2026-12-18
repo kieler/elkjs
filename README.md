@@ -132,6 +132,34 @@ const elk = new ELK({
 
 # Usage
 
+## WebAssembly preview
+
+`elkjs/wasm` is an opt-in ESM entry point in the same npm package:
+
+```js
+import { createELK } from 'elkjs/wasm'
+
+const elk = await createELK()
+const result = await elk.layout(graph)
+```
+
+From CommonJS, load the preview with `await import("elkjs/wasm")` inside an async function.
+
+The factory loads the Wasm module asynchronously. Reuse the engine for repeated
+layouts to avoid initializing it for each graph. Layout runs on the calling
+thread, so a large graph can block a browser UI. Use the existing JavaScript
+worker API below for built-in worker support.
+
+The runtime must support WebAssembly GC and the features used by the bundled
+TeaVM module. The browser build loads a separate `.wasm` asset. Serve it over
+HTTP(S) with `application/wasm`. The current TeaVM loader uses dynamic JavaScript
+evaluation during startup, so a Content Security Policy restricted to
+`wasm-unsafe-eval` still blocks this preview. If your bundler or host places the asset elsewhere,
+pass `locateFile: () => wasmUrl` to `createELK`. In Node, the override accepts a
+filesystem path or file URL. See the [React/Vite example](test/fixtures/vite-react/src/App.jsx).
+
+## JavaScript and workers
+
 Since laying out diagrams can be a time-consuming job
 (even for the computer),
 and since we don't want to freeze your UI,
@@ -243,6 +271,8 @@ to construct it:
 Apart from that the `ELK` offers the following methods:
 * `layout(graph, options)`
   * `graph` - the graph to be laid out in [ELK JSON](http://www.eclipse.org/elk/documentation/tooldevelopers/graphdatastructure/jsonformat.html). Mandatory!
+    The Wasm engine and the default in-process JavaScript engine update the input graph in place.
+    A Web Worker receives a copy and returns a separate graph. Use the resolved value in either case.
   * `options` - a configuration object. Optional.
     * `layoutOptions`: its most important purpose is to pass _global_ layout options.
       That is, layout options that are applied to every graph element unless the element specifies the option itself.
@@ -322,12 +352,24 @@ some_dir/
  └── elk
 ```
 
+Use Java 17 and a Node version supported by the checkout's
+[CI workflow](.github/workflows/ci.yml).
+
 ```bash
-npm install
+npm ci
 npm run build
+npm test
 ```
 
-The generated files are in the `lib` directory.
+That builds and tests the JavaScript backend. For the opt-in Wasm backend:
+
+```bash
+npm run build:wasm
+npm run test:wasm
+```
+
+Both builds write into `lib`. The release check builds and verifies both backends
+against the same Java ELK revision.
 
 ## Publishing a release
 

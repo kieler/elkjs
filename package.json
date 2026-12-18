@@ -2,7 +2,7 @@
   "name": "elkjs",
   "version": "0.13.0",
   "author": {
-    "name": "Ulf Rüegg",
+    "name": "Ulf R\u00fcegg",
     "email": "uruurumail@gmail.com"
   },
   "description": "Automatic graph layout based on Sugiyama's algorithm. Specialized for data flow diagrams and ports.",
@@ -25,7 +25,7 @@
   ],
   "license": "EPL-2.0 OR GPL-3.0-or-later",
   "scripts": {
-    "test": "mocha test/mocha",
+    "test": "mocha test/mocha/gwt test/mocha/common",
     "gradle": "./gradlew lib",
     "babel": "babel src/js/ -d build/js/",
     "browserifyApi": "browserify build/js/main-api.js -s ELK --outfile lib/elk-api.js",
@@ -36,15 +36,21 @@
     "build": "npm run gradle && npm run js",
     "clean": "./gradlew clean && rm -r lib",
     "release:check": "bash scripts/pack-release.sh",
-    "release:source": "node scripts/resolve-release-source.cjs"
+    "release:source": "node scripts/resolve-release-source.cjs",
+    "test:wasm": "ELKJS_RUNTIME=wasm mocha test/mocha/common test/mocha/wasm && node test/smoke/run-wasm-layout-esm.mjs test/smoke/graph.json",
+    "build:wasm": "./gradlew wasmLib && npm run wasm:entrypoints",
+    "wasm:entrypoints": "node scripts/build-wasm-entrypoints.mjs",
+    "layoutEquality:buildShadowJar": "./gradlew layoutEqualitySmokeJar",
+    "layoutEquality": "node test/smoke/compare-layouts.js"
   },
   "devDependencies": {
-    "@babel/core": "^7.26.4",
     "@babel/cli": "^7.26.4",
+    "@babel/core": "^7.26.4",
     "@babel/preset-env": "^7.26.4",
     "browserify": "^14.4.0",
     "chai": "^4.0.2",
     "chai-as-promised": "^7.1.1",
+    "esbuild": "^0.25.0",
     "mkdirp": "^0.5.0",
     "mocha": "^12.0.0",
     "web-worker": "1.4.1"
@@ -52,5 +58,33 @@
   "publishConfig": {
     "access": "public",
     "tag": "latest"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/main.d.ts",
+      "require": "./lib/main.js",
+      "default": "./lib/main.js"
+    },
+    "./wasm": {
+      "node": {
+        "import": {
+          "types": "./lib/wasm.d.mts",
+          "default": "./lib/wasm-node.mjs"
+        },
+        "require": null
+      },
+      "import": {
+        "types": "./lib/wasm.d.mts",
+        "default": "./lib/wasm.mjs"
+      }
+    },
+    "./lib/*": "./lib/*",
+    "./package.json": "./package.json",
+    "./lib/main": "./lib/main.js",
+    "./lib/elk-api": "./lib/elk-api.js",
+    "./lib/elk.bundled": "./lib/elk.bundled.js",
+    "./lib/elk-worker": "./lib/elk-worker.js",
+    "./lib/elk-worker.min": "./lib/elk-worker.min.js",
+    "./build-info.json": "./build-info.json"
   }
 }

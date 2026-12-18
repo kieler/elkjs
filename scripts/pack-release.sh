@@ -45,7 +45,9 @@ rm -rf -- lib
 npm ci --ignore-scripts
 ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g "-PelkRepo=$elk_dir" releaseDependencies
 npm run js
+npm run wasm:entrypoints
 npm test
+npm run test:wasm
 
 node scripts/write-build-info.cjs "$elkjs_commit" "$elk_commit" "$elk_ref"
 

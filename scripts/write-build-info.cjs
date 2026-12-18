@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { readFileSync, readdirSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 const sha256 = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const [elkjsCommit, elkCommit, elkRef] = process.argv.slice(2);
@@ -27,8 +28,10 @@ const manifest = {
     'gradle/wrapper/gradle-wrapper.properties': sha256('gradle/wrapper/gradle-wrapper.properties')
   },
   gradleClasspaths: build.classpaths,
-  outputs: Object.fromEntries(readdirSync('lib').sort().map(file => [
-    `lib/${file}`, sha256(`lib/${file}`)
-  ]))
+  outputs: Object.fromEntries(readdirSync('lib', { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => join(entry.parentPath, entry.name))
+    .sort()
+    .map(file => [file, sha256(file)]))
 };
 writeFileSync('build-info.json', JSON.stringify(manifest, null, 2) + '\n');
