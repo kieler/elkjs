@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import TeaVM from "@elkjs-wasm-runtime";
 import { createLoadBridge } from "./runtime-loader-core.mjs";
 
-function defaultLocateFile(name) {
-  return path.join(path.dirname(fileURLToPath(import.meta.url)), "wasm", name);
+function defaultLocateFile() {
+  return new URL("./wasm/elkjs-wasm.wasm", import.meta.url);
 }
 
 function resolveWasmPath(name, locateFile = defaultLocateFile) {
@@ -25,7 +25,11 @@ function resolveWasmPath(name, locateFile = defaultLocateFile) {
     );
   }
 
-  if (resolved.startsWith("file://")) {
+  if (path.isAbsolute(resolved)) {
+    return resolved;
+  }
+
+  if (resolved.startsWith("file:")) {
     return fileURLToPath(resolved);
   }
 

@@ -1,8 +1,8 @@
 import TeaVM from "@elkjs-wasm-runtime";
 import { createLoadBridge } from "./runtime-loader-core.mjs";
 
-function defaultLocateFile(name) {
-  return new URL(`./wasm/${name}`, import.meta.url);
+function defaultLocateFile() {
+  return new URL("./wasm/elkjs-wasm.wasm", import.meta.url);
 }
 
 function resolveWasmUrl(name, locateFile = defaultLocateFile) {

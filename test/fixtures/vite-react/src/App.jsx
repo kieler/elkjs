@@ -31,6 +31,11 @@ export default function App() {
             children: layout.children ? layout.children.length : 0,
           });
         }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setResult({ error: error.message });
+        }
       });
 
     return () => {

@@ -13,55 +13,70 @@ on:
 
 jobs:
   build:
-
+    name: ${{ matrix.backend }} (Node ${{ matrix.node-version }}, Java ${{ matrix.java-version }})
     runs-on: ubuntu-latest
-
-    continue-on-error: true
 
     strategy:
       fail-fast: false
       matrix:
         node-version: [ 24.x, 26.x ]
-        java-version: [ 17 ] 
+        java-version: [ 17 ]
+        backend: [ gwt, wasm ]
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         path: elkjs
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         repository: eclipse/elk
         ref: master
         path: elk
     - name: Set up JDK ${{ matrix.java-version }}
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
         distribution: 'zulu'
         java-version: ${{ matrix.java-version }}
     - name: Cache gradle packages
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.gradle/caches
         key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle') }}
         restore-keys: ${{ runner.os }}-gradle
     - name: Cache npm 
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.npm
-        key: ${{ runner.os }}-node-${{ hashFiles('**/package.json') }}
+        key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
         restore-keys: ${{ runner.os }}-node-
     - name: Grant execute permission for gradlew
       run: |
         chmod +x elkjs/gradlew
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
-    - name: npm install, build, and test
+    - name: Install npm dependencies
+      working-directory: elkjs
+      run: npm ci
+    - name: Build and test GWT
+      if: matrix.backend == 'gwt'
+      working-directory: elkjs
       run: |
-        cd elkjs
-        npm install
-        npm run build --if-present
+        npm run build
         npm test
-      env:
-        CI: true
+    - name: Build and test Wasm
+      if: matrix.backend == 'wasm'
+      working-directory: elkjs
+      run: |
+        npm run build:wasm
+        npm run test:wasm
+        ./gradlew :teavm-classlib-patch:test
+    - name: Test the Vite browser fixture
+      if: matrix.backend == 'wasm' && matrix.node-version == '24.x'
+      working-directory: elkjs/test/fixtures/vite-react
+      run: |
+        npm ci
+        npm exec -- playwright install --with-deps --only-shell chromium
+        npm run build
+        npm test

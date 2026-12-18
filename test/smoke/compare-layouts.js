@@ -56,11 +56,11 @@ async function main() {
     for (let graphIndex = 0; graphIndex < graphPaths.length; graphIndex++) {
       const graphPath = graphPaths[graphIndex];
       logProgress(`[${graphIndex + 1}/${graphPaths.length}] ${graphPath}`);
-      const graph = JSON.parse(fs.readFileSync(graphPath, "utf8"));
-      ensureSeed(graph, seed);
-
-      const tempGraphPath = writeTemporaryGraph(graphPath, graph);
+      let tempGraphPath;
       try {
+        const graph = JSON.parse(fs.readFileSync(graphPath, "utf8"));
+        ensureSeed(graph, seed);
+        tempGraphPath = writeTemporaryGraph(graphPath, graph);
         const [elkJson, elkjsGwtJson, elkjsWasmJson] = await Promise.all([
           runJavaLayoutDump(javaHelperJarPath, tempGraphPath),
           gwtElk.layout(clone(graph)),
@@ -95,11 +95,14 @@ async function main() {
         }
 
         summary.graphs.push(graphSummary);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        summary.matches = false;
+        summary.graphs.push({ graph: graphPath, matches: false, error: message });
+        logProgress(`  failed: ${message}`);
       } finally {
-        try {
-          fs.unlinkSync(tempGraphPath);
-        } catch (error) {
-          // Best-effort cleanup.
+        if (tempGraphPath) {
+          fs.rmSync(tempGraphPath, { force: true });
         }
       }
     }
@@ -432,7 +435,13 @@ function pointFromShape(shape) {
 }
 
 function numeric(value) {
-  return Number.isFinite(value) ? value : 0;
+  if (value === undefined) {
+    return 0;
+  }
+  if (!Number.isFinite(value)) {
+    throw new Error(`Invalid layout coordinate: ${value}`);
+  }
+  return value;
 }
 
 function ensureSeed(graph, seed) {
@@ -486,7 +495,8 @@ function printTerminalSummary(summary, reportPath) {
 
   console.log(`Mismatched graphs: ${mismatchedGraphs.length}`);
   for (const graph of mismatchedGraphs) {
-    console.log(`- ${displayGraphPath(graph.graph)}`);
+    const detail = graph.error ? `: ${graph.error}` : "";
+    console.log(`- ${displayGraphPath(graph.graph)}${detail}`);
   }
 }
 

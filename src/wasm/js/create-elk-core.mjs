@@ -12,22 +12,11 @@ const DEFAULT_ALGORITHMS = [
 
 export function createELKFactory(loadBridge) {
   class DirectELK {
-    constructor({
-      defaultLayoutOptions = {},
-      algorithms = DEFAULT_ALGORITHMS,
-      locateFile,
-    } = {}) {
-      this.defaultLayoutOptions = defaultLayoutOptions;
-      this.algorithms = algorithms;
-      this.locateFile = locateFile;
-    }
+    #bridge;
 
-    async initialize() {
-      await this.dispatch({
-        cmd: "register",
-        algorithms: this.algorithms,
-      });
-      return this;
+    constructor(bridge, defaultLayoutOptions) {
+      this.#bridge = bridge;
+      this.defaultLayoutOptions = defaultLayoutOptions;
     }
 
     async layout(
@@ -67,11 +56,11 @@ export function createELKFactory(loadBridge) {
       return this.dispatch({ cmd: "categories" });
     }
 
+    // Retained for callers that use the same cleanup with either backend.
     terminateWorker() {}
 
     async dispatch(message) {
-      const bridge = await loadBridge({ locateFile: this.locateFile });
-      const response = bridge.dispatch(message);
+      const response = this.#bridge.dispatch(message);
       if (response.error) {
         throw toError(response.error);
       }
@@ -79,16 +68,23 @@ export function createELKFactory(loadBridge) {
     }
   }
 
-  async function createELK(options = {}) {
-    const elk = new DirectELK(options);
-    return elk.initialize();
+  async function createELK({
+    defaultLayoutOptions = {},
+    algorithms = DEFAULT_ALGORITHMS,
+    locateFile,
+    workerUrl,
+    workerFactory,
+  } = {}) {
+    if (workerUrl !== undefined || workerFactory !== undefined) {
+      throw new TypeError("elkjs/wasm runs on the calling thread and does not accept workerUrl or workerFactory.");
+    }
+    const bridge = await loadBridge({ locateFile });
+    const elk = new DirectELK(bridge, defaultLayoutOptions);
+    await elk.dispatch({ cmd: "register", algorithms });
+    return elk;
   }
 
-  return {
-    DEFAULT_ALGORITHMS,
-    DirectELK,
-    createELK,
-  };
+  return { createELK };
 }
 
 function replaceGraph(target, source) {

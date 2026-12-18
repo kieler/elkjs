@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 /*
   # Task depencencies
   The dependencies are specified at the end of this file,
@@ -21,7 +23,7 @@ plugins {
   id 'org.xtext.builder' version '4.0.0'
   id 'org.xtext.xtend'   version '4.0.0'
   id 'java'
-  id 'org.teavm'         version '0.13.1'
+  id 'org.teavm'         version '0.17.1'
 }
 
 // make sure all compile tasks use utf8
@@ -29,12 +31,10 @@ tasks.withType(JavaCompile) {
   options.encoding = 'UTF-8'
 }
 
-// GWT 2.13 (released Feb 2025) runs on Java 11 through 21 and supports
-// Java 12-17 language features at the source/target level.
-// https://github.com/gwtproject/gwt/blob/main/RELEASE_NOTES.md
-if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_1_8)
+// TeaVM 0.17 needs Java 17 or newer. GWT 2.13 builds with Java up to 21.
+if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)
     || JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_22)) {
-    throw new GradleException("elkjs build requires to be run with Java [8, 21] (due to GWT compilation). You are running " + JavaVersion.current() + ".")
+    throw new GradleException("The elkjs build requires Java 17 through 21. Found " + JavaVersion.current() + ".")
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -47,12 +47,10 @@ ext.versions = [
   guava:  '31.1-jre',
   melk:   '0.13.0-SNAPSHOT',
   xtext:  '2.36.0',
-  teavm:  '0.13.1',
+  teavm:  '0.17.1',
 
-  // From 2.26 on Xtext supports Java 17, however,
-  //   "Xtext now supports running on Java 17 with Java 8 and 11 targets. Source and Target 17 are not supported yet".
-  // https://www.eclipse.org/Xtext/releasenotes.html#/releasenotes/2022/08/29/version-2-28-0
-  sourceTargetCompatibility: JavaVersion.current().ordinal() < 11 - 1 ? '1.8' : '11' 
+  // Keep the shared ELK sources at Java 11 for Xtext and GWT.
+  sourceTargetCompatibility: '11'
 ]
 
 java {
@@ -61,7 +59,7 @@ java {
 }
 
 project.logger.lifecycle("You are running Java version ${JavaVersion.current()}.")
-project.logger.lifecycle("Due to current Xtext's limitations ($versions.xtext), source and target compatibility have been set to ${versions.sourceTargetCompatibility}.")
+project.logger.lifecycle("Compiling ELK sources for Java ${versions.sourceTargetCompatibility}.")
 
 if (!hasProperty('elkRepo')) {
 	ext.elkRepo = '../elk'
@@ -94,7 +92,6 @@ def gwtModule = "org.eclipse.elk.js.ElkJs"
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 repositories {
-    jcenter()
     mavenCentral()
     // for melk compiler
     maven {
@@ -228,6 +225,13 @@ dependencies {
   layoutEqualitySmokeImplementation 'com.google.code.gson:gson:2.13.1'
 }
 
+// TeaVM's toolchain and class library require Java 17. Keep GWT's Java 11 source target.
+configurations.matching {
+  it.name in ['compileClasspath', 'runtimeClasspath', 'teavmClasspath', 'teavmCompileClasspath', 'teavmRuntimeClasspath']
+}
+    .configureEach {
+      attributes.attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
+    }
 configurations.teavmClasspath.exclude group: 'org.gwtproject', module: 'gwt-user'
 configurations.teavmClasspath.exclude group: 'org.gwtproject', module: 'gwt-dev'
 configurations.teavmClasspath.exclude group: 'org.teavm', module: 'teavm-classlib'
@@ -367,6 +371,8 @@ teavm {
   }
   wasmGC {
     targetFileName = 'elkjs-wasm.wasm'
+    // Keep cold preview builds practical while TeaVM's optimizer is evaluated.
+    optimization = org.teavm.gradle.api.OptimizationLevel.NONE
   }
 }
 
@@ -389,11 +395,21 @@ task copyWasmRuntimeModule {
     def sourceFile = layout.buildDirectory.file('generated/teavm/wasm-gc/elkjs-wasm.wasm-runtime.js').get().asFile
     def targetFile = file('lib/wasm/elkjs-wasm.wasm-runtime.mjs')
     targetFile.parentFile.mkdirs()
-    targetFile.text = sourceFile.getText('UTF-8') + '\nexport default TeaVM;\n'
+    // TeaVM's script otherwise reuses any runtime installed on the host global.
+    // Keep its registration local while preserving access to host APIs.
+    targetFile.text = '''const runtimeGlobal = Object.create(globalThis, {
+  TeaVM: { value: undefined, writable: true },
+});
+const TeaVM = ((globalThis) => {
+''' + sourceFile.getText('UTF-8') + '''
+  return globalThis.TeaVM;
+})(runtimeGlobal);
+export default TeaVM;
+'''
   }
 }
 
-task wasmLib(dependsOn: [ lib, buildWasmGC, copyWasmRuntime, copyWasmRuntimeModule ])
+task wasmLib(dependsOn: [ buildWasmGC, copyWasmRuntime, copyWasmRuntimeModule ])
 
 task layoutEqualitySmokeJar(type: Jar) {
   group = 'verification'
@@ -433,3 +449,60 @@ gwtcMinified.dependsOn compileJava
 copyPretty.dependsOn gwtc
 copyMinified.dependsOn gwtcMinified
 generateWasmGC.dependsOn teavmClasses
+
+String sha256(File file) {
+  def digest = MessageDigest.getInstance('SHA-256')
+  int bufferSize = 64 * 1024
+  file.withInputStream { input ->
+    byte[] buffer = new byte[bufferSize]
+    int count
+    while ((count = input.read(buffer)) != -1) {
+      digest.update(buffer, 0, count)
+    }
+  }
+  return digest.digest().encodeHex().toString()
+}
+
+// Record the artifacts selected by this Gradle invocation, including the MELK snapshot.
+tasks.register('releaseDependencies') {
+  dependsOn lib, wasmLib
+  doLast {
+    def classpaths = [
+      buildscript: buildscript.configurations.classpath,
+      compileClasspath: configurations.compileClasspath,
+      gwt: configurations.gwt,
+      teavmClasspath: configurations.teavmClasspath,
+      teavmCompileClasspath: configurations.teavmCompileClasspath,
+      xtextCompileClasspath: configurations.xtextCompileClasspath,
+      // The Xtext generator runs MELK from this classpath.
+      xtextToolingXtext: configurations.xtextToolingXtext,
+    ]
+    def dependencies = classpaths.collectEntries { name, classpath ->
+      // Prefer the packaged artifact for project dependencies, whose compile variant can be a classes directory.
+      def artifacts = classpath.incoming.artifactView {
+        attributes.attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+      }.artifacts.artifacts.collect { artifact ->
+        [
+          component: artifact.id.componentIdentifier.displayName,
+          artifact: artifact.id.displayName,
+          file: artifact.file.name,
+          sha256: sha256(artifact.file),
+        ]
+      }
+      [(name): artifacts.sort { [it.component, it.artifact, it.file].join(':') }]
+    }
+    if (!dependencies.xtextToolingXtext.any {
+      it.component.startsWith('org.eclipse.elk:org.eclipse.elk.core.meta:') && it.file.endsWith('.jar')
+    }) {
+      throw new GradleException('MELK compiler is missing from the release dependency record.')
+    }
+    def record = [
+      gradle: gradle.gradleVersion,
+      javaRuntime: System.getProperty('java.runtime.version'),
+      javaVendor: System.getProperty('java.vendor'),
+      classpaths: dependencies,
+    ]
+    file("$buildDir/release-dependencies.json").text =
+        groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(record)) + '\n'
+  }
+}

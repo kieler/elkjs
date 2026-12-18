@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const rootDir = fileURLToPath(new URL("..", import.meta.url));
@@ -57,3 +58,10 @@ await Promise.all([
     plugins: [runtimeLoaderPlugin("../src/wasm/js/runtime-loader-node.mjs")],
   }),
 ]);
+
+// The Wasm-only build also exposes the shared layout types.
+await Promise.all(
+  ["wasm.d.mts", "elk-api.d.ts"].map((name) =>
+    copyFile(`${rootDir}/typings/${name}`, `${rootDir}/lib/${name}`),
+  ),
+);

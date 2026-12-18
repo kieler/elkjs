@@ -1,8 +1,17 @@
 ## Layout Equality Smoke Test
 
+Build both backends and the Java comparison helper from the same ELK checkout.
+
 ```bash
+npm run build
+npm run build:wasm
+npm run layoutEquality:buildShadowJar
 npm run layoutEquality -- '<glob>'
 ```
+
+The comparison applies random seed 1 when the input has no explicit seed and
+uses a coordinate tolerance of 0.0001. Override them with `--seed` and
+`--epsilon`. The report lists both layout errors and geometry mismatches.
 
 Example for all JSON graphs in the sibling `elk-models` checkout:
 

@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: EPL-2.0
  *******************************************************************************/
 
-import type { ELK, LayoutOptions } from "./elk-api";
+import type { ELK, LayoutOptions } from "./elk-api.js";
 
 export interface WasmLocateFile {
   (name: string): string | URL;
@@ -20,5 +20,11 @@ export interface CreateELKArguments {
   locateFile?: WasmLocateFile;
 }
 
-export function createELK(args?: CreateELKArguments): Promise<ELK>;
+export interface DirectELK extends ELK {
+  /** No-op for the direct Wasm engine. It does not create a worker. */
+  terminateWorker(): void;
+}
+
+/** Initializes an isolated layout engine. Layout runs on the calling thread. */
+export function createELK(args?: CreateELKArguments): Promise<DirectELK>;
 export default createELK;

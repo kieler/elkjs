@@ -24,7 +24,7 @@ describe("Wasm entry points", function () {
       result.should.have.property("id", "root");
     });
 
-    it("should evict failed bridge loads from the cache.", async function () {
+    it("should retry when a previously missing asset becomes available.", async function () {
       const { createELK } = await import("elkjs/wasm");
       const tempDir = await fs.mkdtemp(
         path.join(os.tmpdir(), "elkjs-wasm-retry-")
@@ -33,13 +33,10 @@ describe("Wasm entry points", function () {
         const wasmPath = path.join(tempDir, "elkjs-wasm.wasm");
         const locateFile = () => wasmPath;
 
-        let failed = false;
-        try {
-          await createELK({ locateFile });
-        } catch (error) {
-          failed = true;
-        }
-        failed.should.equal(true);
+        await createELK({ locateFile }).should.be.rejectedWith(
+          Error,
+          "Could not initialize elkjs/wasm"
+        );
         await fs.copyFile(
           path.join(__dirname, "../../../lib/wasm/elkjs-wasm.wasm"),
           wasmPath
@@ -51,6 +48,39 @@ describe("Wasm entry points", function () {
       } finally {
         await fs.rm(tempDir, { recursive: true, force: true });
       }
+    });
+
+    it("should keep algorithm registration isolated per engine.", async function () {
+      const { createELK } = await import("elkjs/wasm");
+      const [layered, radial] = await Promise.all([
+        createELK({ algorithms: ["layered"] }),
+        createELK({ algorithms: ["radial"] }),
+      ]);
+      const layeredIds = (await layered.knownLayoutAlgorithms()).map(({ id }) => id);
+      const radialIds = (await radial.knownLayoutAlgorithms()).map(({ id }) => id);
+      layeredIds.should.include("org.eclipse.elk.layered");
+      layeredIds.should.not.include("org.eclipse.elk.radial");
+      radialIds.should.include("org.eclipse.elk.radial");
+      radialIds.should.not.include("org.eclipse.elk.layered");
+    });
+
+    it("should resolve the asset once per engine.", async function () {
+      const { createELK } = await import("elkjs/wasm");
+      let calls = 0;
+      const elk = await createELK({
+        locateFile(name) {
+          calls++;
+          return path.join(__dirname, "../../../lib/wasm", name);
+        },
+      });
+      await elk.layout(JSON.parse(JSON.stringify(graph)));
+      calls.should.equal(1);
+    });
+
+    it("should reject worker options for the direct engine.", async function () {
+      const { createELK } = await import("elkjs/wasm");
+      await createELK({ workerUrl: "worker.js" }).should.be.rejectedWith(TypeError, "calling thread");
+      await createELK({ workerFactory: () => {} }).should.be.rejectedWith(TypeError, "calling thread");
     });
 
     it("should reject non-file wasm locations in Node.", async function () {

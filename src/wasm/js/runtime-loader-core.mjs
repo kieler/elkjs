@@ -3,25 +3,20 @@ export function createLoadBridge({
   resolveWasmLocation,
   runtimeModule,
 }) {
-  const bridgePromises = new Map();
-
   return async function loadBridge({ locateFile = defaultLocateFile } = {}) {
-    const wasmLocation = resolveWasmLocation("elkjs-wasm.wasm", locateFile);
-    const cacheKey = wasmLocation;
-
-    if (!bridgePromises.has(cacheKey)) {
-      const bridgePromise = loadBridgeImpl(wasmLocation).catch((error) => {
-        bridgePromises.delete(cacheKey);
-        throw error;
-      });
-      bridgePromises.set(cacheKey, bridgePromise);
+    if (typeof locateFile !== "function") {
+      throw new TypeError("locateFile must be a function.");
     }
-
-    return bridgePromises.get(cacheKey);
+    const wasmLocation = resolveWasmLocation("elkjs-wasm.wasm", locateFile);
+    try {
+      // The TeaVM instance owns the layout algorithm registry.
+      const loaded = await runtimeModule.wasmGC.load(wasmLocation, {});
+      return loaded.exports;
+    } catch (cause) {
+      const hint = cause instanceof EvalError
+        ? "The TeaVM loader requires dynamic JavaScript evaluation during startup."
+        : "Check the asset location and WebAssembly GC support.";
+      throw new Error(`Could not initialize elkjs/wasm from ${wasmLocation}. ${hint}`, { cause });
+    }
   };
-
-  async function loadBridgeImpl(wasmLocation) {
-    const loaded = await runtimeModule.wasmGC.load(wasmLocation, {});
-    return loaded.exports;
-  }
 }
