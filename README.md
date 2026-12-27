@@ -137,7 +137,7 @@ Since laying out diagrams can be a time-consuming job
 and since we don't want to freeze your UI,
 Web Workers are supported out of the box.
 The following examples illustrate how the library can be used either
-with and without a Web Worker.
+with or without a Web Worker.
 
 ## node.js
 
@@ -164,7 +164,7 @@ elk.layout(graph)
 Since version 10.x, node.js comes with a worker threads implementation that is similar to,
 but not equal to, a browser's `Worker` class.
 To ease implementation on our side, we use a library, `web-worker`, 
-that provides a wrapper around node's `worker_threads`, which is API-compatible to a browser's `Worker.
+that provides a wrapper around node's `worker_threads`, which is API-compatible to a browser's `Worker`.
 Any other library that provides the standard Web Worker methods should be fine though.
 The package is not installed automatically to avoid
 the unnecessary dependency for everyone who is not
@@ -250,7 +250,7 @@ Apart from that the `ELK` offers the following methods:
     * `measureExecutionTime`: boolean (_since 0.6.0_). Whether execution time (in seconds) information shall be passed back as part of the laid out graph. `false` by default.
   * returns a `Promise`, which passes either the laid out graph on success or a (hopefully helpful) error on failure.
 * `knownLayoutOptions()`
-  * returns an array of of known layout options. For each option additional information
+  * returns an array of known layout options. For each option additional information
     such as its `id` and `group` is given.
 * `knownLayoutAlgorithms()`
   * returns an array of registered layout algorithms (see above)
@@ -401,7 +401,7 @@ Incorrectly tagged versions on npm can be updated with
 `npm dist-tag add elkjs@<version> <latest/next>`.
 
 # Links
-In the following a list of asorted links to other projects and sites that may prove helpful:
+In the following a list of assorted links to other projects and sites that may prove helpful:
 * [Execution time comparison to Java ELK](https://github.com/kieler/elk-speed) 
 * How to specify [node label placement](http://kieler.github.io/klayjs-d3/examples/node_labels/)
 * How to enforce certain [node positioning](http://kieler.github.io/klayjs-d3/examples/interactive/) (topological)
